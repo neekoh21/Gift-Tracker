@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Christmas Gift Tracker</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Inter font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+   
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f4f8; /* Light blue/grey background */
+        }
+        .scroll-area {
+            max-height: 60vh;
+            overflow-y: auto;
+        }
+        .scroll-area::-webkit-scrollbar {
+            width: 8px;
+        }
+        .scroll-area::-webkit-scrollbar-thumb {
+            background-color: #6ee7b7; /* Emerald green */
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8 min-h-screen">
+ 
+    <div id="app-container" class="max-w-4xl mx-auto bg-white rounded-2xl shadow-xl overflow-hidden">
+       
+        <!-- Header -->
+        <header class="bg-red-600 p-6 md:p-8 text-white">
+            <h1 class="text-3xl md:text-4xl font-extrabold flex items-center">
+                <span class="mr-3 text-green-300">🎄🎁</span> Christmas Gift Tracker
+            </h1>
+            <p class="mt-1 text-red-200">Track sizes (shirt, pants, shoe) and mark recipients complete.</p>
+            <div class="mt-3 text-xs opacity-70">
+                Current User ID (for sharing): <span id="user-id" class="font-mono text-yellow-300 break-all">Authenticating...</span>
+            </div>
+        </header>
+ 
+        <!-- Main Content -->
+        <main class="p-4 md:p-8">
+           
+            <!-- Add Recipient and Gift Form -->
+            <form id="add-gift-form" class="bg-gray-50 p-4 rounded-xl shadow-inner mb-8 border border-gray-200">
+                <h2 class="text-xl font-semibold text-gray-700 mb-4">Add Recipient, Sizes & First Gift Idea</h2>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                    <!-- Recipient -->
+                    <input type="text" id="person-input" placeholder="Recipient Name (MANDATORY)" required
+                        class="p-3 border border-gray-300 rounded-lg focus:ring-green-500 focus:border-green-500 font-bold col-span-1 sm:col-span-2 lg:col-span-2">
+                   
+                    <!-- Sizes -->
+                    <input type="text" id="shirt-size-input" placeholder="Shirt (e.g., L, 42)"
+                        class="p-3 border border-gray-300 rounded-lg focus:ring-green-500 focus:border-green-500">
+                    <input type="text" id="pants-size-input" placeholder="Pants (e.g., 32x30)"
+                        class="p-3 border border-gray-300 rounded-lg focus:ring-green-500 focus:border-green-500">
+                    <input type="text" id="shoe-size-input" placeholder="Shoe (e.g., 9.5, 41)"
+                        class="p-3 border border-gray-300 rounded-lg focus:ring-green-500 focus:border-green-500">
+ 
+                    <!-- Gift Idea -->
+                    <input type="text" id="gift-input" placeholder="Gift Idea (e.g., New Book)" required
+                        class="p-3 border border-gray-300 rounded-lg focus:ring-green-500 focus:border-green-500 col-span-1 sm:col-span-2 lg:col-span-4">
+                       
+                    <button type="submit" id="add-button"
+                        class="bg-green-600 hover:bg-green-700 text-white font-bold py-3 rounded-lg transition duration-200 shadow-md flex items-center justify-center disabled:opacity-50 col-span-1 sm:col-span-2 lg:col-span-1">
+                        <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                        Add Entry
+                    </button>
+                </div>
+            </form>
+ 
+            <!-- Gift List Section -->
+            <div class="mb-6">
+                <h2 class="text-2xl font-bold text-gray-800 mb-4 flex items-center">
+                    <svg class="w-6 h-6 mr-2 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    Gift List Organized by Recipient
+                </h2>
+                <div id="gift-list" class="space-y-6 scroll-area">
+                    <!-- Gifts will be injected here, grouped by person -->
+                    <p id="loading-message" class="text-center text-gray-400 p-8">Loading gifts...</p>
+                </div>
+            </div>
+           
+            <!-- Global Status/Error Message Box (replaces alert/confirm) -->
+            <div id="status-message" class="fixed bottom-4 right-4 p-4 rounded-lg shadow-2xl z-50 text-white transition-opacity duration-300 opacity-0 hidden"></div>
+ 
+            <!-- Custom Modal for Editing Size -->
+            <div id="edit-modal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-75 flex items-center justify-center z-50 p-4">
+                <div class="bg-white p-6 rounded-xl shadow-2xl w-full max-w-lg">
+                    <h3 class="text-xl font-bold mb-4 text-gray-800">Update Sizes for <span id="modal-person-name" class="text-red-600"></span></h3>
+                   
+                    <div class="grid grid-cols-3 gap-4 mb-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Shirt Size</label>
+                            <input type="text" id="edit-shirt-size-input" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-green-500 focus:border-green-500" placeholder="L, XL, etc.">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Pants Size</label>
+                            <input type="text" id="edit-pants-size-input" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-green-500 focus:border-green-500" placeholder="32x30, M, etc.">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Shoe Size</label>
+                            <input type="text" id="edit-shoe-size-input" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-green-500 focus:border-green-500" placeholder="9.5, 41, etc.">
+                        </div>
+                    </div>
+ 
+                    <div class="flex justify-end space-x-3">
+                        <button id="cancel-edit" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition">Cancel</button>
+                        <button id="save-edit" class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition">Save Changes</button>
+                    </div>
+                </div>
+            </div>
+ 
+        </main>
+    </div>
+ 
+    <!-- Firebase Imports - Must use type="module" -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, addDoc, updateDoc, deleteDoc, onSnapshot, collection, query, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+ 
+        // --- Global Variables (Provided by Canvas Environment) ---
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-gift-tracker-app';
+        const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+ 
+        let app, db, auth;
+        let currentUserId = null;
+        let isAuthReady = false;
+        let currentGiftIdToEdit = null;
+ 
+        // --- Utility Functions ---
+ 
+        /**
+         * Shows a temporary status message in the corner.
+         */
+        function showStatusMessage(message, type = 'info') {
+            const statusBox = document.getElementById('status-message');
+            statusBox.textContent = message;
+           
+            statusBox.className = 'fixed bottom-4 right-4 p-4 rounded-xl shadow-2xl z-50 text-white transition-opacity duration-300';
+            switch (type) {
+                case 'success':
+                    statusBox.classList.add('bg-green-500', 'animate-pulse');
+                    break;
+                case 'error':
+                    statusBox.classList.add('bg-red-600');
+                    break;
+                case 'info':
+                default:
+                    statusBox.classList.add('bg-blue-500');
+                    break;
+            }
+ 
+            statusBox.classList.remove('opacity-0', 'hidden');
+            statusBox.classList.add('opacity-100');
+ 
+            setTimeout(() => {
+                statusBox.classList.remove('opacity-100');
+                statusBox.classList.add('opacity-0');
+                setTimeout(() => statusBox.classList.add('hidden'), 300);
+            }, 3000);
+        }
+ 
+        /**
+         * Formats a Firebase Timestamp object into a readable date string.
+         */
+        function formatTimestamp(timestamp) {
+            if (!timestamp || !timestamp.toDate) return 'Never Recorded';
+            const date = timestamp.toDate();
+            // Format: Dec 1, 2025 at 9:30 PM
+            return date.toLocaleString('en-US', {
+                month: 'short',
+                day: 'numeric',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        }
+ 
+        // --- Firebase Initialization and Authentication ---
+ 
+        async function initFirebase() {
+            try {
+                if (Object.keys(firebaseConfig).length === 0) {
+                    throw new Error("Firebase config is missing.");
+                }
+ 
+                app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+ 
+                onAuthStateChanged(auth, async (user) => {
+                    if (user) {
+                        currentUserId = user.uid;
+                        document.getElementById('user-id').textContent = currentUserId;
+                        isAuthReady = true;
+                        console.log("Firebase Auth Ready. User ID:", currentUserId);
+                        listenForGifts();
+                    } else {
+                        if (initialAuthToken) {
+                            await signInWithCustomToken(auth, initialAuthToken);
+                        } else {
+                            await signInAnonymously(auth);
+                        }
+                    }
+                });
+ 
+            } catch (error) {
+                console.error("Firebase initialization failed:", error);
+                document.getElementById('user-id').textContent = 'Error initializing Firebase!';
+                showStatusMessage('Initialization failed: ' + error.message, 'error');
+            }
+        }
+ 
+        // --- Firestore Data Operations ---
+ 
+        function getCollectionPath() {
+            if (!currentUserId) {
+                throw new Error("User ID is not set. Cannot determine collection path.");
+            }
+            // Private data path for the authenticated user
+            return `artifacts/${appId}/users/${currentUserId}/gifts`;
+        }
+ 
+        /**
+         * Adds a new gift/recipient entry to Firestore.
+         */
+        async function addGift(event) {
+            event.preventDefault();
+            if (!isAuthReady) {
+                showStatusMessage("Authentication not ready. Please wait a moment.", 'info');
+                return;
+            }
+ 
+            const person = document.getElementById('person-input').value.trim();
+            const gift = document.getElementById('gift-input').value.trim();
+           
+            // New granular size inputs
+            const shirtSize = document.getElementById('shirt-size-input').value.trim();
+            const pantsSize = document.getElementById('pants-size-input').value.trim();
+            const shoeSize = document.getElementById('shoe-size-input').value.trim();
+           
+            const addButton = document.getElementById('add-button');
+ 
+            if (!person || !gift) {
+                showStatusMessage("Recipient Name and Gift Idea are required.", 'error');
+                return;
+            }
+ 
+            addButton.disabled = true;
+ 
+            const now = serverTimestamp();
+ 
+            const newGift = {
+                person: person,
+                gift: gift,
+                // Granular Sizes
+                shirtSize: shirtSize || 'N/A',
+                pantsSize: pantsSize || 'N/A',
+                shoeSize: shoeSize || 'N/A',
+               
+                purchased: false,
+                isShoppedFor: false, // Recipient Completion Status
+                timestamp: now,
+                lastSizeUpdate: now,
+            };
+ 
+            try {
+                const collectionRef = collection(db, getCollectionPath());
+                await addDoc(collectionRef, newGift);
+ 
+                // Clear form inputs
+                document.getElementById('person-input').value = '';
+                document.getElementById('gift-input').value = '';
+                document.getElementById('shirt-size-input').value = '';
+                document.getElementById('pants-size-input').value = '';
+                document.getElementById('shoe-size-input').value = '';
+ 
+                showStatusMessage("Recipient/Gift added successfully!", 'success');
+ 
+            } catch (error) {
+                console.error("Error adding document: ", error);
+                showStatusMessage("Failed to add entry. See console for details.", 'error');
+            } finally {
+                addButton.disabled = false;
+            }
+        }
+ 
+        /**
+         * Toggles the 'purchased' status of an individual gift.
+         */
+        async function togglePurchased(giftId, currentStatus) {
+            if (!isAuthReady) return;
+ 
+            try {
+                const giftRef = doc(db, getCollectionPath(), giftId);
+               
+                await updateDoc(giftRef, {
+                    purchased: !currentStatus
+                });
+ 
+                showStatusMessage(currentStatus ? "Marked as UNPURCHASED." : "Marked as PURCHASED! 🎁", 'success');
+ 
+            } catch (error) {
+                console.error("Error toggling purchased status: ", error);
+                showStatusMessage("Failed to update status. Try again.", 'error');
+            }
+        }
+ 
+        /**
+         * Toggles the 'isShoppedFor' status for a recipient.
+         * Note: This updates the primary gift record's status, which should reflect the recipient's overall status.
+         */
+        async function toggleShoppedForStatus(giftId, currentStatus) {
+            if (!isAuthReady) return;
+ 
+            try {
+                const giftRef = doc(db, getCollectionPath(), giftId);
+               
+                await updateDoc(giftRef, {
+                    isShoppedFor: !currentStatus
+                });
+ 
+                showStatusMessage(!currentStatus ? "Recipient shopping is COMPLETE! 🎉" : "Recipient shopping REOPENED.", 'info');
+ 
+            } catch (error) {
+                console.error("Error toggling shopping status: ", error);
+                showStatusMessage("Failed to update recipient status. Try again.", 'error');
+            }
+        }
+       
+        /**
+         * Opens the modal to edit the granular sizes for a specific recipient.
+         */
+        function openEditModal(giftId, personName, shirt, pants, shoe) {
+            currentGiftIdToEdit = giftId;
+            document.getElementById('modal-person-name').textContent = personName;
+           
+            // Pre-fill all three size inputs
+            document.getElementById('edit-shirt-size-input').value = shirt === 'N/A' ? '' : shirt;
+            document.getElementById('edit-pants-size-input').value = pants === 'N/A' ? '' : pants;
+            document.getElementById('edit-shoe-size-input').value = shoe === 'N/A' ? '' : shoe;
+           
+            document.getElementById('edit-modal').classList.remove('hidden');
+        }
+ 
+        /**
+         * Updates all three size details and sets the lastSizeUpdate timestamp.
+         */
+        async function updateSizeDetails() {
+            if (!isAuthReady || !currentGiftIdToEdit) return;
+ 
+            // Retrieve all three new sizes
+            const newShirtSize = document.getElementById('edit-shirt-size-input').value.trim() || 'N/A';
+            const newPantsSize = document.getElementById('edit-pants-size-input').value.trim() || 'N/A';
+            const newShoeSize = document.getElementById('edit-shoe-size-input').value.trim() || 'N/A';
+           
+            try {
+                const giftRef = doc(db, getCollectionPath(), currentGiftIdToEdit);
+               
+                // Update all three fields and the timestamp
+                await updateDoc(giftRef, {
+                    shirtSize: newShirtSize,
+                    pantsSize: newPantsSize,
+                    shoeSize: newShoeSize,
+                    lastSizeUpdate: serverTimestamp()
+                });
+ 
+                showStatusMessage("All sizes updated successfully!", 'success');
+                document.getElementById('edit-modal').classList.add('hidden'); // Close modal
+                currentGiftIdToEdit = null;
+ 
+            } catch (error) {
+                console.error("Error updating size details: ", error);
+                showStatusMessage("Failed to update sizes. Try again.", 'error');
+            }
+        }
+ 
+        /**
+         * Deletes a gift document from Firestore.
+         */
+        async function deleteGift(giftId) {
+            if (!isAuthReady) return;
+            try {
+                const giftRef = doc(db, getCollectionPath(), giftId);
+                await deleteDoc(giftRef);
+                showStatusMessage("Entry removed.", 'info');
+            } catch (error) {
+                console.error("Error removing document: ", error);
+                showStatusMessage("Failed to delete entry. Try again.", 'error');
+            }
+        }
+ 
+        /**
+         * Renders the list of gifts, grouped by recipient, to the UI.
+         */
+        function renderGifts(allGifts) {
+            const giftListElement = document.getElementById('gift-list');
+            const loadingMessage = document.getElementById('loading-message');
+           
+            if (loadingMessage) loadingMessage.remove();
+ 
+            if (allGifts.length === 0) {
+                giftListElement.innerHTML = `
+                    <div class="text-center p-12 bg-gray-100 rounded-xl">
+                        <p class="text-gray-500 italic">No recipients or gifts added yet. Start your list above!</p>
+                        <p class="text-gray-400 text-sm mt-1">Your personalized list is private and saved automatically.</p>
+                    </div>
+                `;
+                return;
+            }
+ 
+            // Group gifts by recipient name
+            const groupedGifts = allGifts.reduce((acc, gift) => {
+                const person = gift.person.trim() || 'Unassigned';
+                if (!acc[person]) {
+                    acc[person] = [];
+                }
+                acc[person].push(gift);
+                return acc;
+            }, {});
+ 
+            // Sort recipient names alphabetically
+            const sortedPeople = Object.keys(groupedGifts).sort();
+ 
+            let htmlContent = '';
+ 
+            sortedPeople.forEach(personName => {
+                const gifts = groupedGifts[personName];
+               
+                // Use the size/update info from the FIRST gift record found for that person (the primary record).
+                // This assumes all gifts for a person share the same size/isShoppedFor status.
+                const primaryGiftRecord = gifts[0];
+                const isShoppedFor = primaryGiftRecord.isShoppedFor;
+ 
+                htmlContent += `
+                    <!-- RECIPIENT BLOCK: ${personName} -->
+                    <div class="rounded-xl shadow-xl border ${isShoppedFor ? 'border-green-400 bg-green-50 opacity-95' : 'border-red-300 bg-white hover:shadow-2xl'} p-4 transition duration-300">
+                       
+                        <!-- Recipient Header and Status -->
+                        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between pb-3 border-b-2 ${isShoppedFor ? 'border-green-200' : 'border-red-100'} mb-3">
+                            <h3 class="text-2xl font-extrabold ${isShoppedFor ? 'text-green-700' : 'text-red-600'} flex items-center">
+                                ${personName}
+                                ${isShoppedFor ? '<span class="ml-3 text-sm text-white bg-green-500 px-3 py-1 rounded-full shadow-md">SHOPPING DONE</span>' : ''}
+                            </h3>
+                           
+                            <div class="flex items-center space-x-4 mt-2 sm:mt-0">
+                                <!-- 'Shopped For' Checkbox (uses the ID of the first gift record to update status) -->
+                                <label for="shopped-for-${primaryGiftRecord.id}" class="flex items-center cursor-pointer text-gray-700 font-medium">
+                                    <input type="checkbox" id="shopped-for-${primaryGiftRecord.id}" ${isShoppedFor ? 'checked' : ''}
+                                        onchange="window.toggleShoppedForStatus('${primaryGiftRecord.id}', ${isShoppedFor})"
+                                        class="form-checkbox h-5 w-5 text-red-600 rounded-lg border-gray-300 focus:ring-red-500">
+                                    <span class="ml-2 text-sm">Shopping Done?</span>
+                                </label>
+                            </div>
+                        </div>
+ 
+                        <!-- Granular Size Information -->
+                        <div class="grid grid-cols-3 gap-4 text-center text-sm mb-4 border-b border-gray-100 pb-3">
+                            <div>
+                                <p class="text-xs text-gray-500">SHIRT</p>
+                                <p class="font-bold text-gray-800">${primaryGiftRecord.shirtSize}</p>
+                            </div>
+                            <div>
+                                <p class="text-xs text-gray-500">PANTS</p>
+                                <p class="font-bold text-gray-800">${primaryGiftRecord.pantsSize}</p>
+                            </div>
+                            <div>
+                                <p class="text-xs text-gray-500">SHOES</p>
+                                <p class="font-bold text-gray-800">${primaryGiftRecord.shoeSize}</p>
+                            </div>
+                        </div>
+ 
+                        <!-- Last Update and Edit Button -->
+                        <div class="flex justify-between items-center mb-4">
+                            <p class="text-xs text-gray-400">
+                                Sizes Last Updated: <span class="font-medium">${formatTimestamp(primaryGiftRecord.lastSizeUpdate)}</span>
+                            </p>
+                            <!-- Edit Size Button (Uses the ID of the first gift record as the 'primary' size record) -->
+                            <button onclick="window.openEditModal('${primaryGiftRecord.id}', '${personName}', '${primaryGiftRecord.shirtSize}', '${primaryGiftRecord.pantsSize}', '${primaryGiftRecord.shoeSize}')"
+                                class="text-blue-500 hover:text-blue-700 text-sm font-semibold p-1 rounded-lg hover:bg-blue-100 transition duration-150 flex items-center"
+                                title="Edit Sizes"
+                            >
+                                <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                                Edit Sizes
+                            </button>
+                        </div>
+ 
+
+                        <!-- Individual Gift List for Recipient -->
+                        <div class="space-y-3 pt-3 border-t border-gray-200">
+                            <h4 class="text-base font-semibold text-gray-700">Gift Ideas:</h4>
+                            ${gifts.map(gift => `
+                                <div id="gift-item-${gift.id}" class="flex items-center justify-between p-3 rounded-lg border
+                                    ${gift.purchased ? 'bg-green-100 border-green-300 opacity-90' : 'bg-gray-50 hover:bg-gray-100'} transition duration-150"
+                                >
+                                    <!-- Gift Idea -->
+                                    <div class="flex-grow min-w-0 pr-4">
+                                        <p class="text-base font-medium ${gift.purchased ? 'line-through text-gray-600' : 'text-gray-800'}">
+                                            ${gift.gift}
+                                        </p>
+                                    </div>
+ 
+                                    <!-- Actions -->
+                                    <div class="flex space-x-2 flex-shrink-0">
+                                        <button onclick="window.togglePurchased('${gift.id}', ${gift.purchased})"
+                                            class="p-1.5 rounded-full ${gift.purchased ? 'bg-yellow-400 hover:bg-yellow-500 text-gray-800' : 'bg-green-500 hover:bg-green-600 text-white'} transition duration-150 shadow-sm"
+                                            title="${gift.purchased ? 'Mark as Unpurchased' : 'Mark as Purchased'}"
+                                        >
+                                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="${gift.purchased ? 'M6 18L18 6M6 6l12 12' : 'M5 13l4 4L19 7'}"></path></svg>
+                                        </button>
+                                        <button onclick="window.deleteGift('${gift.id}')"
+                                            class="p-1.5 rounded-full bg-gray-200 hover:bg-red-400 text-gray-600 hover:text-white transition duration-150 shadow-sm"
+                                            title="Delete Gift"
+                                        >
+                                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                                        </button>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                    <!-- END RECIPIENT BLOCK: ${personName} -->
+                `;
+            });
+           
+            giftListElement.innerHTML = htmlContent;
+        }
+ 
+        /**
+         * Sets up the real-time listener for the gifts collection.
+         */
+        function listenForGifts() {
+            if (!isAuthReady || !db || !currentUserId) return;
+ 
+            const collectionRef = collection(db, getCollectionPath());
+            const giftsQuery = query(collectionRef);
+ 
+            onSnapshot(giftsQuery, (snapshot) => {
+                const gifts = [];
+                snapshot.forEach((doc) => {
+                    gifts.push({ id: doc.id, ...doc.data() });
+                });
+                console.log("Real-time update received. Total gifts:", gifts.length);
+                renderGifts(gifts);
+            }, (error) => {
+                console.error("Error listening to gifts collection: ", error);
+                showStatusMessage("Could not load list in real-time.", 'error');
+                document.getElementById('gift-list').innerHTML = '<p class="text-center text-red-500 p-8">Failed to load list. Check connection.</p>';
+            });
+        }
+ 
+
+        // --- Event Listeners and Execution ---
+ 
+        // Expose functions globally for inline HTML event handlers
+        window.togglePurchased = togglePurchased;
+        window.deleteGift = deleteGift;
+        window.openEditModal = openEditModal;
+        window.toggleShoppedForStatus = toggleShoppedForStatus; // Expose new status function
+ 
+        document.addEventListener('DOMContentLoaded', () => {
+            initFirebase();
+           
+            document.getElementById('add-gift-form').addEventListener('submit', addGift);
+ 
+            // Modal Listeners
+            document.getElementById('cancel-edit').addEventListener('click', () => {
+                document.getElementById('edit-modal').classList.add('hidden');
+                currentGiftIdToEdit = null;
+            });
+ 
+            document.getElementById('save-edit').addEventListener('click', updateSizeDetails);
+        });
+ 
+    </script>
+</body>
+</html>
+ 
